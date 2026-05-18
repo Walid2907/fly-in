@@ -22,6 +22,7 @@ if not routes:
 max_time = max(route[-1][1] for route in routes)
 
 # 2. Setup Plot
+plt.rcParams['toolbar'] = 'None'
 fig, ax = plt.subplots(figsize=(18, 14))
 fig.patch.set_facecolor('black')
 ax.set_facecolor('black')

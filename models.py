@@ -41,10 +41,10 @@ class Zone:
         The start and end hubs accept unlimited drones by spec.
 
         Returns:
-            999 for start/end zones, max_drones otherwise.
+            infinity for start/end zones, max_drones otherwise.
         """
         if self.is_start or self.is_end:
-            return 999
+            return float('inf')
         return self.max_drones
 
     # __hash__ is used so we can use the class in sets and dicts in our code
