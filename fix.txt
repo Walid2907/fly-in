@@ -1,0 +1,100 @@
+Here is the code you need to make this work. You can copy and replace the relevant sections in your files.
+1. Update main.py
+Replace the argument parsing block and the call to simulation.output_formater().
+# main.py
+from parser import Map_parser
+from Errors import MapError, PathError
+from Graph import Graph
+from path_finder import Pathfinder
+from sim import sim
+import sys
+if __name__ == "__main__":
+    try:
+        # --- NEW PARSING LOGIC ---
+        if len(sys.argv) < 2 or len(sys.argv) > 3:
+            sys.stderr.write("Usage: python3 main.py [--capacity-info] <map_file_path>\n")
+            sys.exit(1)
+            
+        show_capacity = "--capacity-info" in sys.argv
+        if show_capacity:
+            sys.argv.remove("--capacity-info")
+            
+        if len(sys.argv) != 2:
+            sys.stderr.write("Usage: python3 main.py [--capacity-info] <map_file_path>\n")
+            sys.exit(1)
+            
+        file_path = sys.argv[1]
+        # -------------------------
+        # parse the Map
+        parsed = Map_parser(file_path)
+        # get the parsed data
+        data = parsed.parser()
+        graph = Graph(data)
+        pathfinder = Pathfinder(graph)
+        pathfinder.loop()
+        routes = graph.routes
+        if not routes:
+            print("No routes found!")
+            sys.exit()
+            
+        # Build the visualization
+        simulation = sim(graph)
+        
+        # --- NEW CALL ---
+        simulation.output_formater(data, pathfinder, show_capacity)
+        # ----------------
+        
+        simulation.visualizer(routes, data)
+    except (MapError, PathError) as e:
+        print(e)
+2. Update sim.py
+Update the output_formater function definition and the final printing loop to include the capacity logic.
+# sim.py (inside class sim)
+    # --- UPDATED SIGNATURE ---
+    def output_formater(self, data, pathfinder, show_capacity=False):
+        max_turn = 0
+        turns_output = {}
+        for drone_idx, path_with_times in enumerate(self.graph.routes):
+            drone_id = drone_idx + 1
+            for k in range(1, len(path_with_times)):
+                prev_z, prev_t = path_with_times[k-1]
+                curr_z, curr_t = path_with_times[k]
+                # If waiting, drone doesn't move, so omit it
+                if prev_z == curr_z:
+                    continue
+                # In flight
+                for t in range(prev_t + 1, curr_t):
+                    if t not in turns_output:
+                        turns_output[t] = []
+                    turns_output[t].append(f"D{drone_id}-"
+                                           f"{prev_z.name}-{curr_z.name}")
+                # Arrives
+                if curr_t not in turns_output:
+                    turns_output[curr_t] = []
+                turns_output[curr_t].append(f"D{drone_id}-{curr_z.name}")
+                if curr_t > max_turn:
+                    max_turn = curr_t
+        # --- UPDATED PRINTING LOOP ---
+        # Print step-by-step
+        for t in range(1, max_turn + 1):
+            if t in turns_output and turns_output[t]:
+                print(" ".join(turns_output[t]))
+            
+            # Print capacity info if flag is passed
+            if show_capacity:
+                # 1. Print Zones in use
+                for zone in data.zones.values():
+                    used = pathfinder.node_reservations.get((zone, t), 0)
+                    if used > 0:
+                        cap = zone.effective_capacity()
+                        cap_str = "inf" if cap == float('inf') else str(cap)
+                        print(f"  -> Zone {zone.name}: {used}/{cap_str} drones")
+                
+                # 2. Print Connections in use
+                for conn in data.connections:
+                    conn_key = frozenset([conn.zone1, conn.zone2])
+                    used = pathfinder.edge_reservations.get((conn_key, t), 0)
+                    if used > 0:
+                        print(f"  -> Connection {conn.zone1.name}-{conn.zone2.name}: {used}/{conn.max_link_capacity} capacity used")
+        # -----------------------------
+That's it! If you run ./main.py --capacity-info map.txt, it will output your normal simulation line for each turn followed by the capacity stats for any zones and connections actively being used on that turn.

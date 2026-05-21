@@ -1,7 +1,7 @@
 from typing import List, Dict, Tuple, Optional
 from collections import defaultdict
 from models import Zone, Connection, Data
-from pprint import pprint
+from Errors import MapError
 
 
 class Graph:
@@ -45,9 +45,13 @@ class Graph:
             if connection.zone2.zone_type == "blocked":
                 continue
             # add both directions because the connections are bidirectional
-            self.adjacency[connection.zone1].append((connection.zone2, connection))
-            self.adjacency[connection.zone2].append((connection.zone1, connection))
-    
+            self.adjacency[connection.zone1].append(
+                (connection.zone2, connection)
+            )
+            self.adjacency[connection.zone2].append(
+                (connection.zone1, connection)
+            )
+
     def get_neighbors(self, zone: Zone) -> List[Tuple[Zone, Connection]]:
         # Return all neighbors of a zone
         return self.adjacency[zone]
